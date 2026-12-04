@@ -13,6 +13,7 @@
     "json",
     "ld65",
     "lua",
+    "luadoc",
     "markdown",
     "php",
     "phpdoc",
