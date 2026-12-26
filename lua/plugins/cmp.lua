@@ -1,97 +1,87 @@
 return {
-    "hrsh7th/nvim-cmp",
-    event = { "InsertEnter", "CmdlineEnter" },
+    "saghen/blink.cmp",
     dependencies = {
-        -- Snippet engine
-        "L3MON4D3/LuaSnip",
-
-        -- Snippents
-        { "pogyomo/cppguard.nvim", dev = true },
-
-        -- Sources
-        "hrsh7th/cmp-nvim-lsp",
-        "hrsh7th/cmp-buffer",
-        "hrsh7th/cmp-path",
-        "hrsh7th/cmp-cmdline",
-        "saadparwaiz1/cmp_luasnip",
-
-        -- Visual
-        "onsails/lspkind.nvim",
+        "saghen/blink.lib",
     },
-    config = function()
-        local cmp = require("cmp")
-        local luasnip = require("luasnip")
-
-        luasnip.add_snippets("cpp", {
-            require("cppguard").snippet_luasnip("guard"),
-        })
-
-        -- Settings for insert mode.
-        cmp.setup {
-            snippet = {
-                expand = function(args)
-                    luasnip.lsp_expand(args.body)
-                end,
+    event = { "InsertEnter", "CmdlineEnter" },
+    opts = {
+        keymap = {
+            preset = "none",
+            ["<Tab>"] = { "snippet_forward", "select_next", "fallback" },
+            ["<CR>"] = { "accept", "fallback" },
+            ["<C-n>"] = { "select_next", "fallback" },
+            ["<C-p>"] = { "select_prev", "fallback" },
+            ["<C-b>"] = { "scroll_documentation_up", "fallback" },
+            ["<C-f>"] = { "scroll_documentation_down", "fallback" },
+        },
+        completion = {
+            menu = {
+                draw = {
+                    columns = {
+                        { "kind_icon", "label", gap = 1 },
+                    },
+                    components = {
+                        label = {
+                            text = function(ctx)
+                                return ctx.label
+                            end,
+                        },
+                    },
+                },
+                winblend = 10,
+            },
+            documentation = {
+                auto_show = true,
+                auto_show_delay_ms = 0,
+                window = {
+                    border = "rounded",
+                    winblend = 10,
+                },
+            },
+        },
+        signature = {
+            enabled = true,
+            trigger = {
+                show_on_accept = true,
+                show_on_insert = true,
             },
             window = {
-                completion = {
-                    winblend = 10,
+                border = "rounded",
+                winblend = 10,
+            },
+        },
+        sources = {
+            default = { "lazydev", "lsp", "path", "snippets", "buffer" },
+            providers = {
+                lazydev = {
+                    name = "LazyDev",
+                    module = "lazydev.integrations.blink",
+                    score_offset = 100,
                 },
-                documentation = {
-                    winblend = 10,
-                    border = "rounded",
+                cmdline = {
+                    override = {
+                        get_trigger_characters = function(self)
+                            local chars = self:get_trigger_characters()
+                            table.insert(chars, "'")
+                            return chars
+                        end,
+                    },
                 },
             },
-            formatting = {
-                fields = { "icon", "abbr" },
-                format = require("lspkind").cmp_format {},
+        },
+        cmdline = {
+            keymap = {
+                preset = "inherit",
+                ["<CR>"] = { "fallback" },
             },
-            mapping = {
-                ["<Tab>"] = cmp.mapping(function(fallback)
-                    if cmp.visible() then
-                        cmp.select_next_item()
-                    elseif luasnip.expand_or_jumpable() then
-                        luasnip.expand_or_jump()
-                    else
-                        fallback()
-                    end
-                end, { "i", "s" }),
-                ["<CR>"] = cmp.mapping.confirm { select = false },
-                ["<C-n>"] = cmp.mapping.select_next_item {
-                    behavior = cmp.SelectBehavior.Select,
+            completion = {
+                menu = {
+                    auto_show = true,
                 },
-                ["<C-p>"] = cmp.mapping.select_prev_item {
-                    behavior = cmp.SelectBehavior.Select,
-                },
-                ["<C-b>"] = cmp.mapping.scroll_docs(-4),
-                ["<C-f>"] = cmp.mapping.scroll_docs(4),
             },
-            sources = cmp.config.sources({
-                { name = "nvim_lsp" },
-                { name = "luasnip" },
-                { name = "lazydev" },
-            }, {
-                { name = "buffer" },
-                { name = "path" },
-            }),
-        }
-
-        -- Command line settings (when "/" or "?")
-        cmp.setup.cmdline({ "/", "?" }, {
-            mapping = cmp.mapping.preset.cmdline(),
-            sources = {
-                { name = "buffer" },
-            },
-        })
-
-        -- Command line settings (when ":")
-        cmp.setup.cmdline(":", {
-            mapping = cmp.mapping.preset.cmdline(),
-            sources = cmp.config.sources({
-                { name = "path" },
-            }, {
-                { name = "cmdline" },
-            }),
-        })
-    end,
+        },
+        fuzzy = {
+            implementation = "lua",
+        },
+    },
 }

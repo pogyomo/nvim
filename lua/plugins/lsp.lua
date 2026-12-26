@@ -13,15 +13,6 @@ return {
         },
     },
     {
-        "ray-x/lsp_signature.nvim",
-        event = "InsertEnter",
-        opts = {
-            doc_lines = 0,
-            hint_enable = false,
-            transparency = 10,
-        },
-    },
-    {
         "neovim/nvim-lspconfig",
         dependencies = {
             "stevearc/conform.nvim",
@@ -58,11 +49,6 @@ return {
             -- Load lsp config after mason installed servers.
             -- Lsp will starts after servers installed without opening file.
             event.once("auto_install_finished", function()
-                -- Add capabilities for all server.
-                vim.lsp.config("*", {
-                    capabilities = require("cmp_nvim_lsp").default_capabilities(),
-                })
-
                 -- Collect lsp infomations
                 local all_provider_names = {}
                 for name, setting in pairs(global_settings["lsp.providers"]) do
