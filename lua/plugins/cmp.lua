@@ -15,6 +15,11 @@ return {
             ["<C-f>"] = { "scroll_documentation_down", "fallback" },
         },
         completion = {
+            list = {
+                selection = {
+                    preselect = false,
+                },
+            },
             menu = {
                 draw = {
                     columns = {
