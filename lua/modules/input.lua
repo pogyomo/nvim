@@ -49,9 +49,9 @@ function M.input(opts, on_confirm)
         on_confirm()
     end
 
-    vim.keymap.set("i", "<Enter>", confirm_cb, { buffer = buf })
-    vim.keymap.set("n", "<Enter>", confirm_cb, { buffer = buf })
-    vim.keymap.set("n", "<Esc>", discard_cb, { buffer = buf })
+    vim.keymap.set("i", "<Enter>", confirm_cb, { buf = buf })
+    vim.keymap.set("n", "<Enter>", confirm_cb, { buf = buf })
+    vim.keymap.set("n", "<Esc>", discard_cb, { buf = buf })
 end
 
 return M
