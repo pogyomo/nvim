@@ -5,7 +5,7 @@ local M = {}
 --- @param on_confirm fun(input: string?)
 function M.input(opts, on_confirm)
     local buf = vim.api.nvim_create_buf(false, true)
-    if opts.default then
+    if opts and opts.default then
         vim.api.nvim_buf_set_lines(buf, 0, 1, true, { opts.default })
     end
     vim.api.nvim_create_autocmd("BufWinEnter", {
@@ -23,7 +23,7 @@ function M.input(opts, on_confirm)
         col = 0,
         width = 40,
         height = 1,
-        title = opts.prompt or "input",
+        title = (opts and opts.prompt) or "input",
         border = "rounded",
         style = "minimal",
     })

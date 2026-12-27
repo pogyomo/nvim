@@ -10,7 +10,7 @@ end
 --- Check if using unix shell
 --- @return boolean
 local function is_unix_shell()
-    return vim.o.shell:find("bash") or vim.o.shell:find("zsh")
+    return vim.o.shell:find("bash") ~= nil or vim.o.shell:find("zsh") ~= nil
 end
 
 --- Check if in msys2, and 'shell' is unix shell (like bash.exe).

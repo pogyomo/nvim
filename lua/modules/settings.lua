@@ -75,71 +75,10 @@ local function with_default(settings)
     return settings
 end
 
---- Returns global settings
----
---- @return table
-function M.get_global_settings()
-    M.__load()
-    return M.global_settings
-end
-
---- Returns settings for all filetype from loaded settings.
----
---- @return table
-function M.get_ft_settings()
-    M.__load()
-    return M.ft_settings
-end
-
---- Load user provided settings.json.
-function M.__load()
-    if M.global_settings ~= nil and M.ft_settings ~= nil then
-        return
-    end
-
-    local path = vim.fs.joinpath(vim.fn.stdpath("config"), "settings.json")
-    local fp = io.open(path)
-    local user_settings = {}
-    if fp then
-        local success, result = pcall(vim.json.decode, fp:read("*a"))
-        if not success then
-            vim.notify(result, vim.log.levels.ERROR)
-        else
-            user_settings = result
-        end
-    end
-
-    M.global_settings = {}
-    M.ft_settings = {}
-    for key, value in pairs(user_settings) do
-        local fts = M.__extract_fts(key)
-        if fts == nil then
-            M.global_settings[key] = value
-        else
-            M.ft_settings[fts] = value
-        end
-    end
-
-    M.global_settings = with_default(M.global_settings)
-    M.ft_settings = vim.iter(M.ft_settings)
-        :map(function(fts, settings)
-            return {
-                fts,
-                vim.tbl_deep_extend("force", M.global_settings, settings),
-            }
-        end)
-        :fold({}, function(acc, value)
-            acc[value[1]] = value[2]
-            return acc
-        end)
-end
-
 --- Get filetypes from "[...]".
----
 --- @param key string
----
 --- @return table | nil # nil if key is not "[...]".
-function M.__extract_fts(key)
+local function extract_fts(key)
     local inner = string.match(key, "^%[(.*)%]$")
     if inner == nil then
         return nil
@@ -147,9 +86,72 @@ function M.__extract_fts(key)
 
     local fts = {}
     for ft in string.gmatch(inner, "([^,]+)") do
-        fts[#fts + 1] = ft:match("^%s*(.-)%s*$")
+        table.insert(fts, ft:match("^%s*(.-)%s*$"))
     end
     return fts
+end
+
+--- Load settings from settings.json
+--- @return table, table
+local function load_settings()
+    local path = vim.fs.joinpath(vim.fn.stdpath("config"), "settings.json")
+    local fp = io.open(path)
+    local user_settings = {}
+    if fp then
+        local success, result = pcall(vim.json.decode, fp:read("*a"), {})
+        if not success then
+            vim.notify(result, vim.log.levels.ERROR)
+        elseif type(result) ~= "table" then
+            vim.notify("settings.json is not a table", vim.log.levels.ERROR)
+        else
+            user_settings = result
+        end
+    end
+
+    --- @type table<string, table>
+    local global_settings = {}
+    --- @type table<string, table>
+    local ft_settings = {}
+    for key, value in pairs(user_settings) do
+        local fts = extract_fts(key)
+        if fts == nil then
+            global_settings[key] = value
+        else
+            ft_settings[fts] = value
+        end
+    end
+
+    global_settings = with_default(global_settings)
+    ft_settings = vim.iter(ft_settings)
+        :map(function(fts, settings)
+            return {
+                fts,
+                vim.tbl_deep_extend("force", global_settings, settings),
+            }
+        end)
+        :fold({}, function(acc, value)
+            acc[value[1]] = value[2]
+            return acc
+        end)
+    return global_settings, ft_settings
+end
+
+--- Returns global settings
+--- @return table
+function M.get_global_settings()
+    if M.global_settings == nil or M.ft_settings == nil then
+        M.global_settings, M.ft_settings = load_settings()
+    end
+    return M.global_settings
+end
+
+--- Returns settings for all filetype from loaded settings.
+--- @return table
+function M.get_ft_settings()
+    if M.global_settings == nil or M.ft_settings == nil then
+        M.global_settings, M.ft_settings = load_settings()
+    end
+    return M.ft_settings
 end
 
 return M

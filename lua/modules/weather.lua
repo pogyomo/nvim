@@ -1,12 +1,5 @@
-local M = {
-    cache_expired = 60 * 30,
-    is_cache_updating = false,
-    cache2 = nil,
-}
-
---- Convert weather code into symbol
----
---- @param code any
+--- Convert weather code into symbol.
+--- @param code integer
 local function convert_weather_code(code)
     local hour = os.date("*t").hour
     local is_day = hour >= 6 and hour < 18
@@ -75,11 +68,12 @@ local function convert_weather_code(code)
         [374] = "󰙿",
         [377] = "󰙿",
     }
-
-    code = tonumber(code)
     return icons[code] or "󰖐"
 end
 
+--- Convert wind degree code into symbol.
+--- @param degree integer
+--- @return string
 local function convert_wind_degree(degree)
     local directions = {
         "󰁅",
@@ -92,114 +86,180 @@ local function convert_wind_degree(degree)
         "󰁃",
     }
     local index = math.floor(degree / 45) % 8 + 1
-    return directions[index]
+    return directions[index] --[[@as string]]
 end
 
---- Parse response from wttr.in
----
+--- @class WeatherInfo
+--- @field weather_code integer
+--- @field temp {actual: integer, feels: integer}
+--- @field wind {speed: integer, degree: integer}
+local Info = {}
+Info.__index = Info
+
+--- Construct initial, empty weather info.
+--- @return WeatherInfo
+function Info.new_empty()
+    return setmetatable({
+        weather_code = 0,
+        temp = {
+            actual = 0,
+            feels = 0,
+        },
+        wind = {
+            speed = 0,
+            degree = 0,
+        },
+    }, Info)
+end
+
+--- Construct weather info from wttr.in response.
 --- @param response vim.net.request.Response
---- @return table
-local function parse_response(response)
+--- @return WeatherInfo
+function Info.from_response(response)
     local body = vim.json.decode(response.body)
     local info = body["current_condition"][1]
-    return {
-        weather_code = info.weatherCode,
-        actual_temp = info.temp_C,
-        feels_temp = info.FeelsLikeC,
-        wind_degree = info.winddirDegree,
-        wind_speed = info.windspeedKmph,
-    }
+    return setmetatable({
+        weather_code = tonumber(info.weatherCode),
+        temp = {
+            actual = tonumber(info.temp_C),
+            feels = tonumber(info.FeelsLikeC),
+        },
+        wind = {
+            speed = tonumber(info.windspeedKmph),
+            degree = tonumber(info.winddirDegree),
+        },
+    }, Info)
 end
 
---- Path to cache file
----
+--- Construct weather info from cached data.
+--- @param cache table
+--- @return WeatherInfo
+function Info.from_cache(cache)
+    vim.validate("weather_code", cache.weather_code, "number")
+    vim.validate("temp.actual", cache.temp.actual, "number")
+    vim.validate("temp.feels", cache.temp.feels, "number")
+    vim.validate("wind.degree", cache.wind.degree, "number")
+    vim.validate("wind.speed", cache.wind.speed, "number")
+    return setmetatable(cache, Info)
+end
+
+--- Convert into human-readable string representation.
+--- @return string
+function Info:inline_pretty_print()
+    return string.format(
+        "%s  +%s(%s)° %s%skm/h",
+        convert_weather_code(self.weather_code),
+        self.temp.actual,
+        self.temp.feels,
+        convert_wind_degree(self.wind.degree),
+        self.wind.speed
+    )
+end
+
+--- Path to cache file.
 --- @return string
 local function cache_path()
     return vim.fs.joinpath(vim.fn.stdpath("cache"), "weather-cache")
 end
 
---- Write new weather info into cache
----
---- @param info table
---- @param at integer
-local function write_cache(info, at)
-    local path = cache_path()
-    local file = io.open(path, "w")
-    if not file then
-        error("failed to write cache")
-    end
-    file:write(vim.json.encode {
-        info = info,
-        at = at,
-    })
-    file:close()
-end
-
---- Get cached weather info, or initial value if not exists
----
---- @return table, integer
+--- Read cache from disk.
+--- @return WeatherInfo?, integer?
 local function read_cache()
     local path = cache_path()
     local file = io.open(path, "r")
     if not file then
-        local init_info = {
-            weather_code = 0,
-            actual_temp = 0,
-            feels_temp = 0,
-            wind_degree = 0,
-            wind_speed = 0,
-        }
-        return init_info, 0
+        return nil, nil
     end
-    local cache = vim.json.decode(file:read("*a"))
+
+    local ok, cache = pcall(vim.json.decode, file:read("*a"), {})
     file:close()
-    return cache["info"], cache["at"]
+    if not ok then
+        return nil, nil
+    end
+    return Info.from_cache(cache["info"]), cache["at"]
 end
 
---- Update cache asynchronously
-local function update_cache()
-    M.is_cache_updating = true
+--- @class WeatherCache
+--- @field info WeatherInfo
+--- @field private at integer
+--- @field private is_fetching boolean
+local Cache = {}
+Cache.__index = Cache
+
+--- @return WeatherCache
+function Cache.new()
+    local info, at = read_cache()
+    if info and at then
+        local self = setmetatable({
+            info = info,
+            at = at,
+            fetching = false,
+        }, Cache)
+        self:refresh()
+        return self
+    end
+
+    local self = setmetatable({
+        info = Info.new_empty(),
+        at = 0,
+        fetching = false,
+    }, Cache)
+    self:refresh()
+    return self
+end
+
+--- Refresh cache.
+function Cache:refresh()
+    if self:should_update() then
+        self:update()
+    end
+end
+
+--- Check if cache should be and can be updated.
+--- @private
+--- @return boolean
+function Cache:should_update()
+    local expire_duration = 60 * 30
+    local now = os.time()
+    return self.at + expire_duration < now and not self.is_fetching
+end
+
+--- Update cache by request data.
+--- @private
+function Cache:update()
+    self.is_fetching = true
     vim.net.request("https://wttr.in?format=j2", {}, function(err, response)
-        if err then
-            error(err)
-        end
-        local info = parse_response(response)
-        local at = os.time()
-        write_cache(info, at)
-        M.cache2 = { info = info, at = at }
-        M.is_cache_updating = false
+        assert(not err and response)
+        self.info = Info.from_response(response)
+        self.at = os.time()
+        self.is_fetching = false
+        self:write()
     end)
 end
 
---- Initialize/Update cache
-function M.__load_cache()
-    if M.cache2 == nil then
-        local info, at = read_cache()
-        M.cache2 = {
-            info = info,
-            at = at,
-        }
-    end
-    local now = os.time()
-    if M.cache2.at + M.cache_expired < now and not M.is_cache_updating then
-        update_cache()
-    end
+--- Write cache data into disk.
+--- @private
+function Cache:write()
+    local path = cache_path()
+    local file = assert(io.open(path, "w"))
+    file:write(vim.json.encode {
+        info = self.info,
+        at = self.at,
+    })
+    file:close()
 end
 
---- Get weather info usable for statusline
----
+--- @class Weather
+--- @field private cache WeatherCache
+local M = {
+    cache = Cache.new(),
+}
+
+--- Get weather info usable for statusline.
 --- @return string
 function M.get_status()
-    M.__load_cache()
-    local info = M.cache2.info
-    return string.format(
-        "%s  +%s(%s)° %s%skm/h",
-        convert_weather_code(info.weather_code),
-        info.actual_temp,
-        info.feels_temp,
-        convert_wind_degree(info.wind_degree),
-        info.wind_speed
-    )
+    M.cache:refresh()
+    return M.cache.info:inline_pretty_print()
 end
 
 return M

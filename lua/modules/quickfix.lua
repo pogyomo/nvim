@@ -48,6 +48,7 @@ function M.format(info)
     local list = get_list(info)
     local items = list.items
     local bufnr = list.qfbufnr
+    assert(items and bufnr, "failed to get items, bufnr from list")
 
     local function spaces(s, n, left)
         while s:len() < n do
@@ -66,6 +67,7 @@ function M.format(info)
     local col_width = 0
     for idx = info.start_idx, info.end_idx, 1 do
         local item = items[idx]
+        assert(item, "failed to get item")
 
         local fname = vim.fn.bufname(item.bufnr):gsub("^" .. vim.env.HOME, "~")
         fname_width = math.max(fname_width, fname:len())
