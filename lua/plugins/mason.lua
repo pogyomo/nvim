@@ -79,26 +79,26 @@ return {
         local ensure_installed = {}
         for name, setting in pairs(global_settings["lsp.providers"]) do
             if setting["ensure_installed"] then
-                ensure_installed[#ensure_installed + 1] = {
+                table.insert(ensure_installed, {
                     name = bridge.convert_lspconfig_to_mason(name),
                     version = setting["version"],
-                }
+                })
             end
         end
         for name, setting in pairs(global_settings["formatter.providers"]) do
             if setting["ensure_installed"] then
-                ensure_installed[#ensure_installed + 1] = {
+                table.insert(ensure_installed, {
                     name = bridge.convert_conform_to_mason(name),
                     version = setting["version"],
-                }
+                })
             end
         end
         for name, setting in pairs(global_settings["linter.providers"]) do
             if setting["ensure_installed"] then
-                ensure_installed[#ensure_installed + 1] = {
+                table.insert(ensure_installed, {
                     name = bridge.convert_lint_to_mason(name),
                     version = setting["version"],
-                }
+                })
             end
         end
 
@@ -109,7 +109,7 @@ return {
             local should_install = {}
             for _, spec in ipairs(ensure_installed) do
                 if should_install_package(spec) then
-                    should_install[#should_install + 1] = spec
+                    table.insert(should_install, spec)
                 end
             end
 

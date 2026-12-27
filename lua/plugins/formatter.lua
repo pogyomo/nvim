@@ -44,8 +44,7 @@ return {
                 for _, ft in ipairs(fts) do
                     formatters_by_ft[ft] = {}
                     for _, provider in ipairs(value["formatter.uses"]) do
-                        formatters_by_ft[ft][#formatters_by_ft[ft] + 1] =
-                            provider
+                        table.insert(formatters_by_ft, provider)
                     end
                     formatters_by_ft[ft]["lsp_format"] = lsp_format
                 end

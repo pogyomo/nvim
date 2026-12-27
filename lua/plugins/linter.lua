@@ -17,12 +17,13 @@ return {
             end
 
             -- Collect filetype specific linter imfomations
+            --- @type table<string, string[]>
             local linters_by_ft = {}
             for fts, value in pairs(ft_settings) do
                 for _, ft in ipairs(fts) do
                     linters_by_ft[ft] = {}
                     for _, provider in ipairs(value["linter.uses"]) do
-                        linters_by_ft[ft][#linters_by_ft[ft] + 1] = provider
+                        table.insert(linters_by_ft[ft], provider)
                     end
                 end
             end

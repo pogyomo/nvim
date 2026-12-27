@@ -31,12 +31,16 @@ return {
                     return true
                 end
             end
+            return false
         end
 
         --- @param buf integer
         --- @return boolean
         local function is_php_has_html(buf)
             local parser = vim.treesitter.get_parser(buf, "php")
+            if not parser then
+                return false
+            end
             local trees = parser:parse()
             for _, tree in ipairs(trees) do
                 if is_php_node_has_html(tree:root()) then
@@ -83,6 +87,7 @@ return {
                     vim.treesitter.start(ev.buf, lang)
                 end
 
+                --- @type table
                 local indent = global_settings["tree-sitter.indent"]
                 if
                     not indent["enabled"]

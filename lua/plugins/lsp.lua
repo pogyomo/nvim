@@ -52,7 +52,7 @@ return {
                 -- Collect lsp infomations
                 local all_provider_names = {}
                 for name, setting in pairs(global_settings["lsp.providers"]) do
-                    all_provider_names[#all_provider_names + 1] = name
+                    table.insert(all_provider_names, name)
                     vim.lsp.config(name, setting["config"])
                 end
 
